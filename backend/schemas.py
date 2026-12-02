@@ -1,6 +1,6 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from typing import Optional, List, Dict, Any
-from datetime import datetime
+from datetime import date, datetime
 
 # User schemas
 class UserBase(BaseModel):
@@ -13,11 +13,42 @@ class UserCreate(UserBase):
 class User(UserBase):
     id: int
     is_active: bool
+    phone: Optional[str] = None
+    dob: Optional[date] = None
+    bio: Optional[str] = None
+    avatar: Optional[str] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
     
     class Config:
         from_attributes = True
+
+class ProfileUpdate(BaseModel):
+    """Editable profile fields. Email is deliberately not editable.
+
+    The app sends every field on save, so an explicit null clears a field.
+    """
+    name: str = Field(min_length=1, max_length=100)
+    phone: Optional[str] = Field(default=None, max_length=30)
+    dob: Optional[date] = None
+    bio: Optional[str] = Field(default=None, max_length=300)
+    # base64 JPEG; the app resizes to ~512px, so this limit is generous.
+    avatar: Optional[str] = Field(default=None, max_length=700_000)
+
+    @field_validator("name")
+    @classmethod
+    def _name_not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Name cannot be blank")
+        return v
+
+    @field_validator("dob")
+    @classmethod
+    def _dob_not_future(cls, v: Optional[date]) -> Optional[date]:
+        if v is not None and v > date.today():
+            raise ValueError("Date of birth cannot be in the future")
+        return v
 
 # Widget Listing schemas
 class WidgetListingBase(BaseModel):
@@ -127,13 +158,40 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str
 
-# Sync schemas
-class SyncPushRequest(BaseModel):
-    widgets: List[Dict[str, Any]]
-    notebooks: List[Dict[str, Any]]
-    entries: List[Dict[str, Any]]
+# Sync schemas. Field names match the columns of the app's local SQLite tables.
+class SyncNotebookItem(BaseModel):
+    id: str
+    name: str
+    color: int
+    icon_key: str
+    created_at: int
 
-class SyncPullResponse(BaseModel):
-    widgets: List[Dict[str, Any]] = []
-    notebooks: List[Dict[str, Any]] = []
-    entries: List[Dict[str, Any]] = []
+class SyncNoteItem(BaseModel):
+    id: str
+    notebook_id: str
+    title: str
+    content: str
+    raw_text: str
+    summary: Optional[str] = None
+    source_app: Optional[str] = None
+    created_at: int
+
+class SyncWidgetItem(BaseModel):
+    id: str
+    type: str
+    name: str
+    config: Dict[str, Any]
+    placement: str
+    enabled: bool
+    source_listing_id: Optional[str] = None
+    created_at: int
+    updated_at: int
+
+class SyncPayload(BaseModel):
+    widgets: List[SyncWidgetItem] = []
+    notebooks: List[SyncNotebookItem] = []
+    notes: List[SyncNoteItem] = []
+
+# Same shape in both directions.
+SyncPushRequest = SyncPayload
+SyncPullResponse = SyncPayload

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/api_config.dart';
 import '../services/reminder_service.dart';
 import '../state/app_state.dart';
 import 'screens/marketplace_screen.dart';
 import 'screens/my_widgets_screen.dart';
 import 'screens/notebooks_screen.dart';
+import 'screens/profile_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -18,7 +20,12 @@ class _HomeShellState extends State<HomeShell> {
   int _index = 0;
   late final AppLifecycleListener _lifecycle;
 
-  static const _pages = [MarketplaceScreen(), MyWidgetsScreen(), NotebooksScreen()];
+  static final _pages = [
+    const MarketplaceScreen(),
+    const MyWidgetsScreen(),
+    const NotebooksScreen(),
+    if (ApiConfig.cloudEnabled) const ProfileScreen(),
+  ];
 
   @override
   void initState() {
@@ -51,6 +58,8 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(icon: Icon(Icons.storefront_outlined), selectedIcon: Icon(Icons.storefront), label: 'Marketplace'),
           NavigationDestination(icon: Icon(Icons.widgets_outlined), selectedIcon: Icon(Icons.widgets), label: 'My Widgets'),
           NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Notebooks'),
+          if (ApiConfig.cloudEnabled)
+            NavigationDestination(icon: Icon(Icons.account_circle_outlined), selectedIcon: Icon(Icons.account_circle), label: 'Profile'),
         ],
       ),
     );

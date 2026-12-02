@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, Text, DateTime, JSON, Float
+from sqlalchemy import BigInteger, Boolean, Column, Date, ForeignKey, Integer, String, Text, DateTime, JSON, Float
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from database import Base
@@ -11,6 +11,11 @@ class User(Base):
     name = Column(String, nullable=False)
     hashed_password = Column(String, nullable=False)
     is_active = Column(Boolean, default=True)
+    # Profile (added after the first release; see _migrate_users in main.py)
+    phone = Column(String, nullable=True)
+    dob = Column(Date, nullable=True)
+    bio = Column(String, nullable=True)
+    avatar = Column(Text, nullable=True)  # base64 JPEG, resized by the app
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
     
@@ -85,3 +90,48 @@ class WidgetUsage(Base):
     
     # Relationships
     widget = relationship("InstalledWidget", back_populates="usage_stats")
+
+
+# ---------------------------------------------------------------------------
+# Per-user mirror of the data stored in the app's local SQLite database.
+# IDs are the app's own string IDs; the primary key is (user_id, id) so two
+# users can never see or overwrite each other's rows. Timestamps are the app's
+# epoch-millisecond integers, stored as-is so they round-trip exactly.
+# ---------------------------------------------------------------------------
+
+class SyncNotebook(Base):
+    __tablename__ = "sync_notebooks"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    id = Column(String, primary_key=True)
+    name = Column(String, nullable=False)
+    color = Column(BigInteger, nullable=False)
+    icon_key = Column(String, nullable=False)
+    created_at = Column(BigInteger, nullable=False)
+
+class SyncNote(Base):
+    __tablename__ = "sync_notes"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    id = Column(String, primary_key=True)
+    notebook_id = Column(String, nullable=False, index=True)
+    title = Column(String, nullable=False)
+    content = Column(Text, nullable=False)
+    raw_text = Column(Text, nullable=False)
+    summary = Column(Text, nullable=True)
+    source_app = Column(String, nullable=True)
+    created_at = Column(BigInteger, nullable=False)
+
+class SyncWidget(Base):
+    __tablename__ = "sync_widgets"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    id = Column(String, primary_key=True)
+    type = Column(String, nullable=False)
+    name = Column(String, nullable=False)
+    config = Column(JSON, nullable=False)
+    placement = Column(String, nullable=False)
+    enabled = Column(Boolean, nullable=False, default=True)
+    source_listing_id = Column(String, nullable=True)
+    created_at = Column(BigInteger, nullable=False)
+    updated_at = Column(BigInteger, nullable=False)

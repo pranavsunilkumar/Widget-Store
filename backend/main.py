@@ -1,8 +1,11 @@
 from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials, OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy import text
 from sqlalchemy.orm import Session
-from typing import List, Optional, Dict, Any
+from typing import List, Optional
+import base64
+import binascii
 import os
 from datetime import datetime, timedelta
 from jose import JWTError, jwt
@@ -17,8 +20,26 @@ import crud
 # Load environment variables
 load_dotenv()
 
-# Create database tables
+# Create database tables (new tables only; existing tables are not altered)
 models.Base.metadata.create_all(bind=engine)
+
+
+def _migrate_users() -> None:
+    """Adds the profile columns to a `users` table created before they existed.
+
+    create_all() never alters an existing table, so this is done by hand.
+    `IF NOT EXISTS` makes it safe to run on every start. Fresh databases (and
+    the SQLite test database) already get the columns from create_all().
+    """
+    if engine.dialect.name != "postgresql":
+        return
+    columns = {"phone": "VARCHAR", "dob": "DATE", "bio": "VARCHAR", "avatar": "TEXT"}
+    with engine.begin() as conn:
+        for name, sql_type in columns.items():
+            conn.execute(text(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {name} {sql_type}"))
+
+
+_migrate_users()
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -39,14 +60,13 @@ app.add_middleware(
 # Security Configuration
 SECRET_KEY = os.getenv("SECRET_KEY", "your-secret-key-change-in-production")
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+# Long-lived because the app has no refresh-token flow yet; the user would
+# otherwise be logged out of sync after 30 minutes.
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 60 * 24 * 7))
 
 # Password hashing
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
-
-# Security
-security = HTTPBearer()
 
 # Helper functions for authentication
 def verify_password(plain_password: str, hashed_password: str):
@@ -65,7 +85,7 @@ def create_access_token(data: dict, expires_delta: timedelta = None):
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
-async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -194,7 +214,7 @@ def get_favorites(user_id: int, db: Session = Depends(get_db)):
 
 # Authentication endpoints
 @app.post("/api/auth/login", response_model=schemas.Token)
-async def login_for_access_token(form_data: schemas.LoginRequest, db: Session = Depends(get_db)):
+def login_for_access_token(form_data: schemas.LoginRequest, db: Session = Depends(get_db)):
     user = crud.get_user_by_email(db, email=form_data.email)
     if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(
@@ -202,112 +222,117 @@ async def login_for_access_token(form_data: schemas.LoginRequest, db: Session = 
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(
-        data={"sub": user.email}, expires_delta=access_token_expires
+        data={"sub": user.email}, expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     )
     return {"access_token": access_token, "token_type": "bearer"}
 
 @app.post("/api/auth/register", response_model=schemas.Token)
-async def register_user(register_data: schemas.RegisterRequest, db: Session = Depends(get_db)):
-    # Check if user already exists
-    existing_user = crud.get_user_by_email(db, email=register_data.email)
-    if existing_user:
+def register_user(register_data: schemas.RegisterRequest, db: Session = Depends(get_db)):
+    if crud.get_user_by_email(db, email=register_data.email):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Email already registered"
         )
-    
-    # Create new user
-    user_create = schemas.UserCreate(
-        email=register_data.email,
-        name=register_data.name,
-        password=register_data.password
-    )
-    
-    # Create user with hashed password
-    hashed_password = get_password_hash(register_data.password)
+
     db_user = models.User(
         email=register_data.email,
         name=register_data.name,
-        hashed_password=hashed_password
+        hashed_password=get_password_hash(register_data.password)
     )
     db.add(db_user)
     db.commit()
     db.refresh(db_user)
-    
-    # Generate token
-    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+
     access_token = create_access_token(
-        data={"sub": db_user.email}, expires_delta=access_token_expires
+        data={"sub": db_user.email}, expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     )
     return {"access_token": access_token, "token_type": "bearer"}
 
-# Sync endpoints
-@app.post("/api/sync/push")
-async def sync_push(
-    sync_data: schemas.SyncPushRequest,
-    current_user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db)
-):
-    # In a real implementation, you would:
-    # 1. Validate and process the incoming data
-    # 2. Store it in the database associated with the user
-    # 3. Handle conflicts and merging
-    
-    # For now, we'll just acknowledge receipt
-    print(f"Received sync data for user {current_user.id}:")
-    print(f"- Widgets: {len(sync_data.widgets)}")
-    print(f"- Notebooks: {len(sync_data.notebooks)}")
-    print(f"- Entries: {len(sync_data.entries)}")
-    
-    # Store sync data in a simple JSON format for now
-    # In production, you'd want to properly parse and store in relational tables
-    sync_record = models.WidgetUsage(
-        widget_id="sync_data",  # Using widget_usage table for sync records
-        event_type="cloud_sync_push",
-        data={
-            "user_id": current_user.id,
-            "widgets": sync_data.widgets,
-            "notebooks": sync_data.notebooks,
-            "entries": sync_data.entries,
-            "timestamp": datetime.utcnow().isoformat()
-        }
-    )
-    db.add(sync_record)
-    db.commit()
-    
-    return {"message": "Sync data received", "status": "success"}
-
-@app.get("/api/sync/pull", response_model=schemas.SyncPullResponse)
-async def sync_pull(
-    current_user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db)
-):
-    # In a real implementation, you would:
-    # 1. Fetch all data associated with this user
-    # 2. Return it in the appropriate format
-    
-    # For now, we'll return sample data structure
-    # Get the latest sync record for this user
-    latest_sync = db.query(models.WidgetUsage).filter(
-        models.WidgetUsage.widget_id == "sync_data",
-        models.WidgetUsage.event_type == "cloud_sync_push"
-    ).order_by(models.WidgetUsage.timestamp.desc()).first()
-    
-    if latest_sync and latest_sync.data:
-        # Return the stored data
-        sync_data = latest_sync.data
-        return schemas.SyncPullResponse(
-            widgets=sync_data.get("widgets", []),
-            notebooks=sync_data.get("notebooks", []),
-            entries=sync_data.get("entries", [])
-        )
-    
-    # Return empty response if no sync data exists
-    return schemas.SyncPullResponse()
-
-# Protected endpoint example
+# Profile endpoints
 @app.get("/api/me", response_model=schemas.User)
-async def read_users_me(current_user: models.User = Depends(get_current_user)):
+def read_users_me(current_user: models.User = Depends(get_current_user)):
     return current_user
+
+@app.put("/api/me", response_model=schemas.User)
+def update_profile(
+    profile: schemas.ProfileUpdate,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    if profile.avatar:
+        try:
+            base64.b64decode(profile.avatar, validate=True)
+        except (binascii.Error, ValueError):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Avatar must be base64-encoded image data"
+            )
+
+    current_user.name = profile.name
+    current_user.phone = (profile.phone or "").strip() or None
+    current_user.dob = profile.dob
+    current_user.bio = (profile.bio or "").strip() or None
+    current_user.avatar = profile.avatar or None
+    db.commit()
+    db.refresh(current_user)
+    return current_user
+
+# Sync endpoints. Plain `def` so FastAPI runs the blocking DB work in a thread.
+@app.post("/api/sync/push")
+def sync_push(
+    payload: schemas.SyncPayload,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Replaces the caller's cloud copy with the snapshot sent by the app.
+
+    The app always pulls before it starts pushing, so the snapshot is a
+    superset of what the cloud held and this is also how deletions propagate.
+    Everything happens in one transaction: a failure leaves the old copy intact.
+    """
+    uid = current_user.id
+    # De-duplicate by id so a repeated id cannot violate the primary key.
+    notebooks = {n.id: n for n in payload.notebooks}.values()
+    notes = {n.id: n for n in payload.notes}.values()
+    widgets = {w.id: w for w in payload.widgets}.values()
+
+    try:
+        for model in (models.SyncNote, models.SyncNotebook, models.SyncWidget):
+            db.query(model).filter(model.user_id == uid).delete(synchronize_session=False)
+
+        db.add_all([models.SyncNotebook(user_id=uid, **n.model_dump()) for n in notebooks])
+        db.add_all([models.SyncNote(user_id=uid, **n.model_dump()) for n in notes])
+        db.add_all([models.SyncWidget(user_id=uid, **w.model_dump()) for w in widgets])
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    return {
+        "status": "success",
+        "widgets": len(widgets),
+        "notebooks": len(notebooks),
+        "notes": len(notes),
+    }
+
+@app.get("/api/sync/pull", response_model=schemas.SyncPayload)
+def sync_pull(
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    uid = current_user.id
+    return schemas.SyncPayload(
+        widgets=[
+            schemas.SyncWidgetItem.model_validate(w, from_attributes=True)
+            for w in db.query(models.SyncWidget).filter(models.SyncWidget.user_id == uid)
+        ],
+        notebooks=[
+            schemas.SyncNotebookItem.model_validate(n, from_attributes=True)
+            for n in db.query(models.SyncNotebook).filter(models.SyncNotebook.user_id == uid)
+        ],
+        notes=[
+            schemas.SyncNoteItem.model_validate(n, from_attributes=True)
+            for n in db.query(models.SyncNote).filter(models.SyncNote.user_id == uid)
+        ],
+    )

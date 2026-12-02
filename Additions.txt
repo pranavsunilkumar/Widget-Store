@@ -7,14 +7,14 @@ p5 ##Color palet
 
 p2 ##reminders
 #add add custom date and time 
-#add pattern in date or time 
-#add background images (generated/custom)
-#add custom category
+#add pattern in date or time like even other even day, or just any few day a week
+#add background images for messages (generated/custom)
+#add custom category of reminders
 #add 
 
 p4 ##text coping for notebook 
-#add feature when turned on automatically scans any copied text and adds it in the specific notebook
-#add background images (generated/custom)
+#add feature when turned on while selecting specific notebook, user can just copy text and it get copied and adds it in the specific notebook
+#add images generation or adding images from existing libarary as per the topic. (generated/custom)
 #add 
 
 p3 ##notebook

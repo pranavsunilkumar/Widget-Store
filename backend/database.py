@@ -12,8 +12,10 @@ DATABASE_URL = os.getenv(
     "postgresql://postgres:password@localhost:5432/widget_marketplace"
 )
 
-# Create SQLAlchemy engine
-engine = create_engine(DATABASE_URL)
+# Create SQLAlchemy engine. SQLite (used only for local tests) needs this flag
+# because FastAPI runs sync endpoints in a thread pool.
+_connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+engine = create_engine(DATABASE_URL, connect_args=_connect_args)
 
 # Create SessionLocal class
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

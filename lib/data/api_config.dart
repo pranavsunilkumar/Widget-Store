@@ -1,7 +1,15 @@
 class ApiConfig {
+  /// Accounts, profile and cloud sync. Build with
+  /// --dart-define=USE_API_BACKEND=false for a purely local app that never
+  /// shows the login screen.
+  static const bool cloudEnabled = bool.fromEnvironment('USE_API_BACKEND', defaultValue: true);
+
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8000', // Changed from localhost to 10.0.2.2
+    // Reaches the PC's backend over USB via `adb reverse tcp:8000 tcp:8000`
+    // (works for a phone and the emulator). For Wi-Fi use, build with
+    // --dart-define=API_BASE_URL=http://<pc-lan-ip>:8000
+    defaultValue: 'http://localhost:8000',
   );
   
   static const int connectTimeout = 5000;

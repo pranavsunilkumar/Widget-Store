@@ -1,4 +1,4 @@
-# Android Widget Marketplace & Overlay Platform
+ # Android Widget Marketplace & Overlay Platform
 
 A Flutter mobile app with an Android widget marketplace, overlay system, cricket timer, text capture with AI routing, and native bridge for usage stats.
 
