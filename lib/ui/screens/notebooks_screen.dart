@@ -1,20 +1,19 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/repositories.dart';
 import '../../models/notebook.dart';
 import '../../state/app_state.dart';
 import '../icons.dart';
+import '../notebook/notebook_visuals.dart';
 import 'ai_settings_screen.dart';
 import 'note_screen.dart';
+import 'notebook_editor_screen.dart';
 
 class NotebooksScreen extends StatelessWidget {
   const NotebooksScreen({super.key});
 
-  Future<void> _create(BuildContext context) async {
-    final state = context.read<NotebooksState>();
-    await showDialog<void>(context: context, builder: (_) => _NewNotebookDialog(state: state));
-  }
+  Future<void> _create(BuildContext context) =>
+      Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => const NotebookEditorScreen()));
 
   @override
   Widget build(BuildContext context) {
@@ -45,9 +44,20 @@ class NotebooksScreen extends StatelessWidget {
               itemBuilder: (context, i) {
                 final nb = state.notebooks[i];
                 return ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Color(nb.color),
-                    child: Icon(iconFor(nb.iconKey), color: Colors.white),
+                  leading: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: SizedBox(
+                      width: 56,
+                      height: 44,
+                      child: NotebookCoverView(
+                        coverType: nb.coverType,
+                        coverRef: nb.coverRef,
+                        color: nb.color,
+                        child: nb.coverType == CoverType.none
+                            ? Icon(iconFor(nb.iconKey), color: Colors.white)
+                            : null,
+                      ),
+                    ),
                   ),
                   title: Text(nb.name),
                   subtitle: Text('${nb.noteCount} note${nb.noteCount == 1 ? '' : 's'}'),
@@ -60,80 +70,6 @@ class NotebooksScreen extends StatelessWidget {
             ),
         ],
       ),
-    );
-  }
-}
-
-class _NewNotebookDialog extends StatefulWidget {
-  const _NewNotebookDialog({required this.state});
-
-  final NotebooksState state;
-
-  @override
-  State<_NewNotebookDialog> createState() => _NewNotebookDialogState();
-}
-
-class _NewNotebookDialogState extends State<_NewNotebookDialog> {
-  final _name = TextEditingController();
-  int _color = paletteColors.first;
-  String? _error;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    final name = _name.text.trim();
-    if (name.isEmpty) return;
-    try {
-      await widget.state.create(name, _color);
-      if (mounted) Navigator.pop(context);
-    } on DuplicateNotebookException {
-      setState(() => _error = 'A notebook called "$name" already exists');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('New notebook'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextField(
-            controller: _name,
-            autofocus: true,
-            maxLength: 40,
-            decoration: InputDecoration(labelText: 'Name', hintText: 'e.g. History', errorText: _error),
-            onChanged: (_) => setState(() => _error = null),
-            onSubmitted: (_) => _submit(),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final c in paletteColors)
-                InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => setState(() => _color = c),
-                  child: CircleAvatar(
-                    radius: 14,
-                    backgroundColor: Color(c),
-                    child: c == _color ? const Icon(Icons.check, size: 16, color: Colors.white) : null,
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _submit, child: const Text('Create')),
-      ],
     );
   }
 }
@@ -165,11 +101,20 @@ class NotebookDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.read<NotebooksState>();
+    final state = context.watch<NotebooksState>();
+    // Pick up edits made in the editor; fall back if the notebook was removed.
+    final current = state.byId(notebook.id) ?? notebook;
     return Scaffold(
       appBar: AppBar(
-        title: Text(notebook.name),
+        title: Text(current.name),
         actions: [
+          IconButton(
+            tooltip: 'Edit notebook',
+            icon: const Icon(Icons.palette_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<bool>(builder: (_) => NotebookEditorScreen(notebook: current)),
+            ),
+          ),
           IconButton(tooltip: 'Delete notebook', icon: const Icon(Icons.delete_outline), onPressed: () => _delete(context)),
         ],
       ),

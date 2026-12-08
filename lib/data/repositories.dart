@@ -126,8 +126,26 @@ class NotebookRepository {
     return rows.map(Notebook.fromRow).toList();
   }
 
-  Future<Notebook> create(String name, {required int color, String iconKey = 'book'}) async {
-    final nb = Notebook(id: _uuid.v4(), name: name.trim(), color: color, iconKey: iconKey, createdAt: DateTime.now());
+  Future<Notebook> create(
+    String name, {
+    required int color,
+    String iconKey = 'book',
+    NotebookTheme theme = NotebookTheme.cleanLight,
+    NotebookTexture texture = NotebookTexture.plain,
+    CoverType coverType = CoverType.none,
+    String? coverRef,
+  }) async {
+    final nb = Notebook(
+      id: _uuid.v4(),
+      name: name.trim(),
+      color: color,
+      iconKey: iconKey,
+      createdAt: DateTime.now(),
+      theme: theme,
+      texture: texture,
+      coverType: coverType,
+      coverRef: coverRef,
+    );
     try {
       await _db.db.insert('notebooks', nb.toRow(), conflictAlgorithm: ConflictAlgorithm.abort);
     } on DatabaseException catch (e) {

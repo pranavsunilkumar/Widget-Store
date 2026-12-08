@@ -120,10 +120,31 @@ class NotebooksState extends ChangeNotifier {
   }
 
   /// Throws [DuplicateNotebookException] if the name is taken.
-  Future<void> create(String name, int color) async {
-    await _repo.create(name, color: color);
+  Future<void> create(
+    String name,
+    int color, {
+    NotebookTheme theme = NotebookTheme.cleanLight,
+    NotebookTexture texture = NotebookTexture.plain,
+    CoverType coverType = CoverType.none,
+    String? coverRef,
+  }) async {
+    await _repo.create(name, color: color, theme: theme, texture: texture, coverType: coverType, coverRef: coverRef);
     // load() notifies listeners, which schedules the cloud push (see main.dart).
     await load();
+  }
+
+  /// Saves changes to an existing notebook. Throws [DuplicateNotebookException]
+  /// if the new name is taken.
+  Future<void> update(Notebook notebook) async {
+    await _repo.update(notebook);
+    await load();
+  }
+
+  Notebook? byId(String id) {
+    for (final n in notebooks) {
+      if (n.id == id) return n;
+    }
+    return null;
   }
 
   Future<void> remove(String id) async {
