@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1340 730" width="1340" height="730" font-family="Roboto, Arial, sans-serif">
+  <defs>
+    <pattern id="dots" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#94a3b8"/></pattern>
+    <pattern id="ruled" width="10" height="9" patternUnits="userSpaceOnUse"><line x1="0" y1="8.5" x2="10" y2="8.5" stroke="#bfc8d6" stroke-width="1"/></pattern>
+    <pattern id="grain" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.6" fill="#c9b79c"/><circle cx="4.5" cy="3.5" r="0.5" fill="#d8c9b0"/><circle cx="2.5" cy="6" r="0.5" fill="#bfae92"/></pattern>
+  </defs>
+  <rect width="1340" height="730" fill="#f1f5f9"/>
+
+  <!-- ============ PHONE 1: customize ============ -->
+  <text x="20" y="34" font-size="15" font-weight="bold" fill="#0f172a">1  Customize a notebook</text>
+  <g transform="translate(20,50)">
+    <rect width="300" height="640" rx="28" fill="#fff" stroke="#cbd5e1" stroke-width="2"/>
+    <text x="20" y="40" font-size="16" font-weight="bold" fill="#0f172a">Edit notebook</text>
+    <text x="246" y="40" font-size="13" font-weight="bold" fill="#2e7d32">Save</text>
+    <!-- live preview -->
+    <rect x="20" y="58" width="260" height="130" rx="14" fill="#dcebdd"/>
+    <rect x="20" y="58" width="260" height="130" rx="14" fill="url(#dots)"/>
+    <rect x="32" y="68" width="52" height="18" rx="9" fill="#ffffffcc"/>
+    <text x="40" y="81" font-size="9" fill="#334155">Preview</text>
+    <text x="34" y="150" font-size="20" font-weight="bold" fill="#14301a">Physics</text>
+    <text x="34" y="170" font-size="10" fill="#3f5a44">24 clips  ·  last captured today 10:42</text>
+    <!-- theme -->
+    <text x="20" y="214" font-size="12" font-weight="bold" fill="#0f172a">Theme</text>
+    <rect x="20" y="222" width="70" height="28" rx="14" fill="#2e7d32"/><text x="30" y="240" font-size="10" fill="#fff">Clean Light</text>
+    <rect x="96" y="222" width="62" height="28" rx="14" fill="#eef2f7"/><text x="106" y="240" font-size="10" fill="#334155">Editorial</text>
+    <rect x="164" y="222" width="62" height="28" rx="14" fill="#eef2f7"/><text x="173" y="240" font-size="10" fill="#334155">Tactical</text>
+    <rect x="232" y="222" width="48" height="28" rx="14" fill="#eef2f7"/><text x="242" y="240" font-size="10" fill="#334155">Warm</text>
+    <!-- texture -->
+    <text x="20" y="278" font-size="12" font-weight="bold" fill="#0f172a">Texture</text>
+    <rect x="20" y="286" width="50" height="50" rx="8" fill="#fff" stroke="#2e7d32" stroke-width="2.5"/>
+    <rect x="90" y="286" width="50" height="50" rx="8" fill="#fff" stroke="#e2e8f0"/><rect x="90" y="286" width="50" height="50" rx="8" fill="url(#ruled)"/>
+    <rect x="160" y="286" width="50" height="50" rx="8" fill="#fff" stroke="#e2e8f0"/><rect x="160" y="286" width="50" height="50" rx="8" fill="url(#dots)"/>
+    <rect x="230" y="286" width="50" height="50" rx="8" fill="#f6efe2" stroke="#e2e8f0"/><rect x="230" y="286" width="50" height="50" rx="8" fill="url(#grain)"/>
+    <text x="27" y="351" font-size="9" fill="#475569">Plain</text><text x="98" y="351" font-size="9" fill="#475569">Ruled</text>
+    <text x="165" y="351" font-size="9" fill="#475569">Dot grid</text><text x="236" y="351" font-size="9" fill="#475569">Grain</text>
+    <!-- cover -->
+    <text x="20" y="378" font-size="12" font-weight="bold" fill="#0f172a">Cover</text>
+    <rect x="20" y="386" width="260" height="28" rx="14" fill="#eef2f7"/>
+    <rect x="22" y="388" width="84" height="24" rx="12" fill="#fff"/>
+    <text x="48" y="404" font-size="10" font-weight="bold" fill="#0f172a">Library</text>
+    <text x="127" y="404" font-size="10" fill="#475569">My photos</text>
+    <text x="232" y="404" font-size="10" fill="#475569">Color</text>
+    <!-- topic chips -->
+    <rect x="20" y="424" width="56" height="20" rx="10" fill="#2e7d3222" stroke="#2e7d32"/><text x="29" y="438" font-size="9" fill="#2e7d32">Science</text>
+    <rect x="82" y="424" width="42" height="20" rx="10" fill="#eef2f7"/><text x="91" y="438" font-size="9" fill="#475569">Math</text>
+    <rect x="130" y="424" width="54" height="20" rx="10" fill="#eef2f7"/><text x="138" y="438" font-size="9" fill="#475569">History</text>
+    <rect x="190" y="424" width="62" height="20" rx="10" fill="#eef2f7"/><text x="198" y="438" font-size="9" fill="#475569">Language</text>
+    <!-- thumbnails -->
+    <rect x="20" y="454" width="80" height="52" rx="8" fill="#a7c4e6"/>
+    <rect x="110" y="454" width="80" height="52" rx="8" fill="#9fd3b0" stroke="#2e7d32" stroke-width="3"/>
+    <rect x="200" y="454" width="80" height="52" rx="8" fill="#e6c9a7"/>
+    <rect x="20" y="516" width="80" height="52" rx="8" fill="#c9b8e6"/>
+    <rect x="110" y="516" width="80" height="52" rx="8" fill="#e6a7b5"/>
+    <rect x="200" y="516" width="80" height="52" rx="8" fill="#a7e0e6"/>
+    <circle cx="178" cy="465" r="8" fill="#2e7d32"/><text x="174.5" y="469" font-size="10" fill="#fff">✓</text>
+    <text x="20" y="592" font-size="9" fill="#64748b">Photos by the library credits shown on tap. Offline: bundled pack only.</text>
+    <circle cx="26" cy="616" r="4" fill="#2e7d32"/>
+    <text x="36" y="620" font-size="10" fill="#475569">Saved on this device  ·  syncing…</text>
+  </g>
+
+  <!-- ============ PHONE 2: study mode ============ -->
+  <text x="350" y="34" font-size="15" font-weight="bold" fill="#0f172a">2  Study Mode: pill and silent capture</text>
+  <g transform="translate(350,50)">
+    <rect width="300" height="640" rx="28" fill="#fff" stroke="#cbd5e1" stroke-width="2"/>
+    <!-- another app behind -->
+    <rect x="1" y="1" width="298" height="56" rx="27" fill="#f3f4f6"/>
+    <rect x="20" y="20" width="260" height="22" rx="11" fill="#fff" stroke="#e5e7eb"/><text x="34" y="35" font-size="10" fill="#64748b">en.wikipedia.org</text>
+    <text x="20" y="90" font-size="15" font-weight="bold" fill="#0f172a">Newton's laws of motion</text>
+    <rect x="20" y="104" width="250" height="7" rx="3" fill="#e5e7eb"/><rect x="20" y="118" width="230" height="7" rx="3" fill="#e5e7eb"/>
+    <rect x="20" y="132" width="260" height="7" rx="3" fill="#e5e7eb"/>
+    <rect x="20" y="146" width="250" height="14" fill="#bfdbfe"/><rect x="20" y="148" width="244" height="8" rx="3" fill="#93c5fd"/>
+    <rect x="20" y="168" width="200" height="7" rx="3" fill="#e5e7eb"/>
+    <!-- selection menu -->
+    <rect x="70" y="182" width="170" height="104" rx="10" fill="#fff" stroke="#cbd5e1"/>
+    <text x="84" y="204" font-size="11" fill="#0f172a">Copy</text>
+    <text x="84" y="226" font-size="11" fill="#0f172a">Share</text>
+    <rect x="72" y="234" width="166" height="24" fill="#2e7d3222"/>
+    <text x="84" y="250" font-size="11" font-weight="bold" fill="#2e7d32">Send to Notebook</text>
+    <text x="84" y="274" font-size="11" fill="#0f172a">Select all</text>
+    <!-- toast -->
+    <rect x="40" y="298" width="220" height="30" rx="15" fill="#065f46"/>
+    <text x="58" y="317" font-size="11" fill="#fff">Saved to Physics · 13</text><text x="214" y="317" font-size="11" font-weight="bold" fill="#a7f3d0">Undo</text>
+    <!-- collapsed pill -->
+    <rect x="16" y="344" width="268" height="46" rx="23" fill="#111827"/>
+    <circle cx="40" cy="367" r="7" fill="#4ade80"/>
+    <text x="56" y="364" font-size="12" font-weight="bold" fill="#fff">Physics</text>
+    <text x="56" y="380" font-size="9" fill="#9ca3af">Study Mode  ·  13 clips</text>
+    <rect x="212" y="357" width="5" height="20" rx="2" fill="#fff"/><rect x="222" y="357" width="5" height="20" rx="2" fill="#fff"/>
+    <rect x="248" y="358" width="18" height="18" rx="3" fill="#f87171"/>
+    <!-- expanded panel -->
+    <rect x="16" y="404" width="268" height="206" rx="16" fill="#fff" stroke="#cbd5e1"/>
+    <text x="30" y="428" font-size="12" font-weight="bold" fill="#0f172a">Study Mode  ·  active</text>
+    <text x="30" y="444" font-size="9" fill="#64748b">Session 00:42:10  ·  AI summaries on</text>
+    <rect x="30" y="454" width="240" height="34" rx="17" fill="#2e7d32"/>
+    <text x="84" y="475" font-size="12" font-weight="bold" fill="#fff">Capture clipboard</text>
+    <text x="30" y="504" font-size="9" fill="#64748b">Copied something? Tap Capture. Android only lets the app in focus read it.</text>
+    <line x1="30" y1="514" x2="270" y2="514" stroke="#e5e7eb"/>
+    <text x="30" y="534" font-size="11" fill="#0f172a">Notebook: Physics</text><text x="206" y="534" font-size="11" font-weight="bold" fill="#2e7d32">Switch ▸</text>
+    <rect x="30" y="546" width="114" height="30" rx="15" fill="#eef2f7"/><text x="64" y="565" font-size="11" fill="#0f172a">Pause</text>
+    <rect x="156" y="546" width="114" height="30" rx="15" fill="#fee2e2"/><text x="196" y="565" font-size="11" fill="#b91c1c">Stop</text>
+    <text x="30" y="598" font-size="10" fill="#475569">Undo last capture  ·  Open notebook</text>
+  </g>
+
+  <!-- ============ PHONE 3: timeline ============ -->
+  <text x="680" y="34" font-size="15" font-weight="bold" fill="#0f172a">3  Notebook workspace: Timeline</text>
+  <g transform="translate(680,50)">
+    <rect width="300" height="640" rx="28" fill="#fff" stroke="#cbd5e1" stroke-width="2"/>
+    <text x="20" y="40" font-size="18" font-weight="bold" fill="#0f172a">Physics</text>
+    <circle cx="240" cy="34" r="11" fill="#eef2f7"/><circle cx="270" cy="34" r="11" fill="#eef2f7"/>
+    <rect x="20" y="56" width="260" height="34" rx="17" fill="#eef2f7"/>
+    <rect x="22" y="58" width="128" height="30" rx="15" fill="#fff"/>
+    <text x="64" y="78" font-size="12" font-weight="bold" fill="#0f172a">Timeline</text>
+    <text x="198" y="78" font-size="12" fill="#475569">Notes</text>
+    <line x1="20" y1="112" x2="40" y2="112" stroke="#cbd5e1"/>
+    <text x="46" y="116" font-size="9" fill="#64748b">Today  ·  Study session  ·  42 min  ·  13 clips</text>
+    <!-- expanded card -->
+    <rect x="20" y="126" width="260" height="176" rx="12" fill="#fff" stroke="#e2e8f0"/>
+    <text x="32" y="146" font-size="11" font-weight="bold" fill="#0f172a">10:42</text>
+    <rect x="68" y="134" width="56" height="16" rx="8" fill="#e0f2fe"/><text x="76" y="146" font-size="9" fill="#0369a1">Chrome</text>
+    <text x="32" y="168" font-size="11" fill="#0f172a">A body at rest stays at rest unless a net</text>
+    <text x="32" y="183" font-size="11" fill="#0f172a">force acts on it.</text>
+    <line x1="32" y1="194" x2="268" y2="194" stroke="#f1f5f9"/>
+    <text x="32" y="210" font-size="9" font-weight="bold" fill="#64748b">ORIGINAL TEXT</text>
+    <text x="32" y="226" font-size="10" fill="#475569">An object at rest remains at rest, and an</text>
+    <text x="32" y="240" font-size="10" fill="#475569">object in motion remains in motion at</text>
+    <text x="32" y="254" font-size="10" fill="#475569">constant speed in a straight line unless…</text>
+    <text x="32" y="284" font-size="10" fill="#2e7d32">Copy</text><text x="76" y="284" font-size="10" fill="#2e7d32">Move</text>
+    <text x="122" y="284" font-size="10" fill="#2e7d32">Hide from notes</text><text x="236" y="284" font-size="10" fill="#b91c1c">Delete</text>
+    <!-- collapsed -->
+    <rect x="20" y="312" width="260" height="62" rx="12" fill="#fff" stroke="#e2e8f0"/>
+    <text x="32" y="332" font-size="11" font-weight="bold" fill="#0f172a">10:39</text>
+    <rect x="68" y="320" width="56" height="16" rx="8" fill="#e0f2fe"/><text x="76" y="332" font-size="9" fill="#0369a1">Chrome</text>
+    <text x="32" y="354" font-size="11" fill="#0f172a">Inertia grows with the mass of the body.</text>
+    <text x="32" y="368" font-size="9" fill="#94a3b8">tap to expand</text>
+    <!-- pending AI -->
+    <rect x="20" y="384" width="260" height="62" rx="12" fill="#fff" stroke="#e2e8f0"/>
+    <text x="32" y="404" font-size="11" font-weight="bold" fill="#0f172a">10:31</text>
+    <rect x="68" y="392" width="56" height="16" rx="8" fill="#fef3c7"/><text x="80" y="404" font-size="9" fill="#92400e">Kindle</text>
+    <rect x="32" y="416" width="200" height="8" rx="4" fill="#e2e8f0"/><rect x="32" y="430" width="140" height="8" rx="4" fill="#e2e8f0"/>
+    <text x="196" y="404" font-size="9" fill="#94a3b8">Summarizing…</text>
+    <!-- earlier -->
+    <rect x="20" y="456" width="260" height="62" rx="12" fill="#fff" stroke="#e2e8f0"/>
+    <text x="32" y="476" font-size="11" font-weight="bold" fill="#0f172a">10:20</text>
+    <rect x="68" y="464" width="86" height="16" rx="8" fill="#f1f5f9"/><text x="76" y="476" font-size="9" fill="#475569">Shared text</text>
+    <text x="32" y="498" font-size="11" fill="#0f172a">F = ma links force, mass, acceleration.</text>
+    <text x="32" y="512" font-size="9" fill="#94a3b8">Imported on return to app</text>
+    <!-- footer -->
+    <rect x="20" y="590" width="112" height="24" rx="12" fill="#ecfdf5"/><text x="32" y="606" font-size="10" fill="#047857">Synced 10:43</text>
+    <circle cx="256" cy="592" r="26" fill="#2e7d32"/><polygon points="250,582 250,602 266,592" fill="#fff"/>
+    <text x="238" y="630" font-size="9" fill="#475569">Study Mode</text>
+  </g>
+
+  <!-- ============ PHONE 4: unified ============ -->
+  <text x="1010" y="34" font-size="15" font-weight="bold" fill="#0f172a">4  Notebook workspace: Unified notes</text>
+  <g transform="translate(1010,50)">
+    <rect width="300" height="640" rx="28" fill="#fff" stroke="#cbd5e1" stroke-width="2"/>
+    <text x="20" y="40" font-size="18" font-weight="bold" fill="#0f172a">Physics</text>
+    <circle cx="240" cy="34" r="11" fill="#eef2f7"/><circle cx="270" cy="34" r="11" fill="#eef2f7"/>
+    <rect x="20" y="56" width="260" height="34" rx="17" fill="#eef2f7"/>
+    <rect x="150" y="58" width="128" height="30" rx="15" fill="#fff"/>
+    <text x="64" y="78" font-size="12" fill="#475569">Timeline</text>
+    <text x="198" y="78" font-size="12" font-weight="bold" fill="#0f172a">Notes</text>
+    <rect x="20" y="100" width="260" height="26" rx="13" fill="#fef9c3" stroke="#fde68a"/>
+    <text x="32" y="117" font-size="10" fill="#713f12">3 new clips since 10:20  ·  </text><text x="176" y="117" font-size="10" font-weight="bold" fill="#92400e">Refresh</text>
+    <text x="20" y="158" font-size="17" font-weight="bold" fill="#0f172a">Newton's laws, in order</text>
+    <text x="20" y="176" font-size="9" fill="#94a3b8">Arranged by AI from 13 clips  ·  updated 10:20</text>
+    <text x="20" y="204" font-size="13" font-weight="bold" fill="#0f172a">Inertia</text>
+    <text x="20" y="222" font-size="10.5" fill="#1e293b">A body stays at rest, or keeps moving in a straight</text>
+    <text x="20" y="237" font-size="10.5" fill="#1e293b">line, until a net force acts on it<tspan dy="-4" font-size="8" fill="#2e7d32" font-weight="bold">1</tspan><tspan dy="4">. That tendency is</tspan></text>
+    <text x="20" y="252" font-size="10.5" fill="#1e293b">called inertia, and it grows with mass<tspan dy="-4" font-size="8" fill="#2e7d32" font-weight="bold">2</tspan><tspan dy="4">.</tspan></text>
+    <text x="20" y="282" font-size="13" font-weight="bold" fill="#0f172a">Force and acceleration</text>
+    <text x="20" y="300" font-size="10.5" fill="#1e293b">When a net force acts, the body accelerates in the</text>
+    <text x="20" y="315" font-size="10.5" fill="#1e293b">direction of that force<tspan dy="-4" font-size="8" fill="#2e7d32" font-weight="bold">3</tspan><tspan dy="4">, summed up as F = ma</tspan><tspan dy="-4" font-size="8" fill="#2e7d32" font-weight="bold">4</tspan><tspan dy="4">.</tspan></text>
+    <rect x="20" y="332" width="230" height="7" rx="3" fill="#e5e7eb"/><rect x="20" y="346" width="180" height="7" rx="3" fill="#e5e7eb"/>
+    <!-- attribution sheet -->
+    <rect x="8" y="378" width="284" height="150" rx="18" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <rect x="130" y="386" width="40" height="4" rx="2" fill="#cbd5e1"/>
+    <text x="22" y="410" font-size="12" font-weight="bold" fill="#0f172a">Source 3</text>
+    <text x="22" y="426" font-size="10" fill="#64748b">Today 10:31  ·  Kindle</text>
+    <rect x="22" y="436" width="256" height="48" rx="8" fill="#f8fafc"/>
+    <text x="30" y="454" font-size="10" font-style="italic" fill="#334155">"…acceleration is proportional to the net</text>
+    <text x="30" y="468" font-size="10" font-style="italic" fill="#334155">force acting on the body…"</text>
+    <text x="22" y="508" font-size="11" font-weight="bold" fill="#2e7d32">Open in timeline</text><text x="150" y="508" font-size="11" font-weight="bold" fill="#2e7d32">Copy source</text>
+    <!-- toolbar -->
+    <rect x="20" y="568" width="260" height="42" rx="21" fill="#111827"/>
+    <text x="40" y="593" font-size="11" fill="#fff">Copy</text><text x="96" y="593" font-size="11" fill="#fff">Export</text>
+    <text x="158" y="593" font-size="11" fill="#fff">Sources: on</text><text x="248" y="593" font-size="12" fill="#fff">Aa</text>
+  </g>
+
+  <text x="20" y="716" font-size="10" fill="#64748b">Wireframes only. Material 3, layout illustrative. Screens: 1 notebook editor and cover picker, 2 Study Mode pill (overlay) with selection-menu capture, 3 timeline, 4 unified notes with source markers.</text>
+</svg>

@@ -1,0 +1,23 @@
+stateDiagram-v2
+    [*] --> Off
+    Off --> Choosing: Toggle Study Mode on
+    Choosing --> Confirming: Pick a notebook
+    Choosing --> Off: Cancel
+    Confirming --> Choosing: Change notebook
+    Confirming --> NeedsIndicator: No overlay and no notification permission
+    NeedsIndicator --> Confirming: Permission granted
+    NeedsIndicator --> Off: Cancel
+    Confirming --> Active: Confirm
+    Active --> Active: Silent capture, count + 1
+    Active --> Paused: Pause
+    Paused --> Active: Resume
+    Active --> Switching: Quick switch
+    Paused --> Switching: Quick switch
+    Switching --> Active: Confirm new notebook
+    Switching --> Active: Cancel (keep old notebook)
+    Active --> Interrupted: Service killed, notebook deleted, permission revoked
+    Paused --> Interrupted: Same causes
+    Interrupted --> Choosing: Reopen app, session recovered
+    Active --> Ended: Stop
+    Paused --> Ended: Stop
+    Ended --> Off: Session summary shown
