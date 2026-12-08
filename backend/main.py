@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException, status
+﻿from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import text
@@ -16,6 +16,7 @@ from database import get_db, engine
 import models
 import schemas
 import crud
+import sync_logic
 
 # Load environment variables
 load_dotenv()
@@ -40,6 +41,51 @@ def _migrate_users() -> None:
 
 
 _migrate_users()
+
+
+def _migrate_sync() -> None:
+    """Brings the sync_* tables created by sync v1 up to v2 (PostgreSQL only).
+
+    Existing rows count as last edited when they were created, and are stamped
+    with the current server time so devices that pull from scratch receive them.
+    Every statement is idempotent; running this on each start is safe.
+    """
+    if engine.dialect.name != "postgresql":
+        return
+    columns = {
+        "sync_notebooks": [
+            "theme VARCHAR NOT NULL DEFAULT 'clean_light'",
+            "texture VARCHAR NOT NULL DEFAULT 'plain'",
+            "cover_type VARCHAR NOT NULL DEFAULT 'none'",
+            "cover_ref TEXT",
+            "updated_at BIGINT NOT NULL DEFAULT 0",
+            "server_ts BIGINT NOT NULL DEFAULT 0",
+        ],
+        "sync_notes": [
+            "captured_via VARCHAR NOT NULL DEFAULT 'share'",
+            "session_id VARCHAR",
+            "content_hash VARCHAR",
+            "summary_status VARCHAR NOT NULL DEFAULT 'done'",
+            "included_in_notes BOOLEAN NOT NULL DEFAULT TRUE",
+            "copied_at BIGINT",
+            "updated_at BIGINT NOT NULL DEFAULT 0",
+            "server_ts BIGINT NOT NULL DEFAULT 0",
+        ],
+        "sync_widgets": ["server_ts BIGINT NOT NULL DEFAULT 0"],
+    }
+    with engine.begin() as conn:
+        for table, cols in columns.items():
+            for col in cols:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col}"))
+            conn.execute(text(f"CREATE INDEX IF NOT EXISTS ix_{table}_server_ts ON {table} (server_ts)"))
+        conn.execute(text("UPDATE sync_notebooks SET updated_at = created_at WHERE updated_at = 0"))
+        conn.execute(text("UPDATE sync_notes SET updated_at = created_at WHERE updated_at = 0"))
+        now = sync_logic.now_ms()
+        for table in columns:
+            conn.execute(text(f"UPDATE {table} SET server_ts = :now WHERE server_ts = 0"), {"now": now})
+
+
+_migrate_sync()
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -278,61 +324,31 @@ def update_profile(
     db.refresh(current_user)
     return current_user
 
-# Sync endpoints. Plain `def` so FastAPI runs the blocking DB work in a thread.
+
+# Sync endpoints (v2). Plain `def` so FastAPI runs the blocking DB work in a thread.
 @app.post("/api/sync/push")
 def sync_push(
     payload: schemas.SyncPayload,
     current_user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Replaces the caller's cloud copy with the snapshot sent by the app.
+    """Merges the app's changes into the user's cloud copy (newest edit wins).
 
-    The app always pulls before it starts pushing, so the snapshot is a
-    superset of what the cloud held and this is also how deletions propagate.
-    Everything happens in one transaction: a failure leaves the old copy intact.
+    One transaction: if anything fails, nothing from this push is stored.
     """
-    uid = current_user.id
-    # De-duplicate by id so a repeated id cannot violate the primary key.
-    notebooks = {n.id: n for n in payload.notebooks}.values()
-    notes = {n.id: n for n in payload.notes}.values()
-    widgets = {w.id: w for w in payload.widgets}.values()
-
     try:
-        for model in (models.SyncNote, models.SyncNotebook, models.SyncWidget):
-            db.query(model).filter(model.user_id == uid).delete(synchronize_session=False)
-
-        db.add_all([models.SyncNotebook(user_id=uid, **n.model_dump()) for n in notebooks])
-        db.add_all([models.SyncNote(user_id=uid, **n.model_dump()) for n in notes])
-        db.add_all([models.SyncWidget(user_id=uid, **w.model_dump()) for w in widgets])
+        stats = sync_logic.apply_push(db, current_user.id, payload)
         db.commit()
     except Exception:
         db.rollback()
         raise
+    return {"status": "success", **stats}
 
-    return {
-        "status": "success",
-        "widgets": len(widgets),
-        "notebooks": len(notebooks),
-        "notes": len(notes),
-    }
-
-@app.get("/api/sync/pull", response_model=schemas.SyncPayload)
+@app.get("/api/sync/pull", response_model=schemas.SyncPullResponse)
 def sync_pull(
+    since: int = 0,
     current_user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    uid = current_user.id
-    return schemas.SyncPayload(
-        widgets=[
-            schemas.SyncWidgetItem.model_validate(w, from_attributes=True)
-            for w in db.query(models.SyncWidget).filter(models.SyncWidget.user_id == uid)
-        ],
-        notebooks=[
-            schemas.SyncNotebookItem.model_validate(n, from_attributes=True)
-            for n in db.query(models.SyncNotebook).filter(models.SyncNotebook.user_id == uid)
-        ],
-        notes=[
-            schemas.SyncNoteItem.model_validate(n, from_attributes=True)
-            for n in db.query(models.SyncNote).filter(models.SyncNote.user_id == uid)
-        ],
-    )
+    """Changes stored on the server at or after `since` (the previous cursor)."""
+    return sync_logic.build_pull(db, current_user.id, max(since, 0))

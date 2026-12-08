@@ -107,7 +107,16 @@ class SyncNotebook(Base):
     name = Column(String, nullable=False)
     color = Column(BigInteger, nullable=False)
     icon_key = Column(String, nullable=False)
+    theme = Column(String, nullable=False, server_default="clean_light")
+    texture = Column(String, nullable=False, server_default="plain")
+    cover_type = Column(String, nullable=False, server_default="none")
+    cover_ref = Column(Text, nullable=True)
     created_at = Column(BigInteger, nullable=False)
+    # updated_at is the app's own edit time (decides who wins a conflict).
+    # server_ts is when the server stored it (what pull cursors compare), so a
+    # device with a wrong clock can never hide changes from other devices.
+    updated_at = Column(BigInteger, nullable=False, server_default="0")
+    server_ts = Column(BigInteger, nullable=False, server_default="0", index=True)
 
 class SyncNote(Base):
     __tablename__ = "sync_notes"
@@ -120,7 +129,15 @@ class SyncNote(Base):
     raw_text = Column(Text, nullable=False)
     summary = Column(Text, nullable=True)
     source_app = Column(String, nullable=True)
+    captured_via = Column(String, nullable=False, server_default="share")
+    session_id = Column(String, nullable=True)
+    content_hash = Column(String, nullable=True)
+    summary_status = Column(String, nullable=False, server_default="done")
+    included_in_notes = Column(Boolean, nullable=False, server_default="true")
+    copied_at = Column(BigInteger, nullable=True)
     created_at = Column(BigInteger, nullable=False)
+    updated_at = Column(BigInteger, nullable=False, server_default="0")
+    server_ts = Column(BigInteger, nullable=False, server_default="0", index=True)
 
 class SyncWidget(Base):
     __tablename__ = "sync_widgets"
@@ -135,3 +152,27 @@ class SyncWidget(Base):
     source_listing_id = Column(String, nullable=True)
     created_at = Column(BigInteger, nullable=False)
     updated_at = Column(BigInteger, nullable=False)
+    server_ts = Column(BigInteger, nullable=False, server_default="0", index=True)
+
+
+class SyncDoc(Base):
+    """The editable Notes page of a notebook (one markdown document)."""
+    __tablename__ = "sync_docs"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    notebook_id = Column(String, primary_key=True)
+    body = Column(Text, nullable=False)
+    tidied_through = Column(BigInteger, nullable=False, server_default="0")
+    updated_at = Column(BigInteger, nullable=False)
+    server_ts = Column(BigInteger, nullable=False, server_default="0", index=True)
+
+
+class SyncTombstone(Base):
+    """Records that a row was deleted, so other devices delete it too."""
+    __tablename__ = "sync_tombstones"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    kind = Column(String, primary_key=True)  # notebook | note | widget
+    id = Column(String, primary_key=True)
+    deleted_at = Column(BigInteger, nullable=False)
+    server_ts = Column(BigInteger, nullable=False, server_default="0", index=True)

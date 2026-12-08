@@ -11,7 +11,11 @@ class AppDatabase {
 
   final Database db;
 
-  static const _version = 2;
+  static const _version = 3;
+
+  /// `updated_at` of the built-in notebooks until a user edits them, so a
+  /// real edit made anywhere always beats a fresh install's defaults.
+  static final _neverEdited = DateTime.fromMillisecondsSinceEpoch(0);
 
   static AppDatabase? _instance;
 
@@ -40,6 +44,85 @@ class AppDatabase {
   }
 
   static Future<void> _migrate(Database db, int from, int to) async {
+    await _migrateV1V2(db, from);
+    if (from < 3) await _migrateV3(db);
+  }
+
+  /// v3: notebook styling, richer notes, editable notebook documents, Study
+  /// Mode sessions, and the bookkeeping that sync v2 needs (per-row
+  /// `updated_at`, a log of deletions, and sync cursors).
+  static Future<void> _migrateV3(Database db) async {
+    const notebookColumns = [
+      "theme TEXT NOT NULL DEFAULT 'clean_light'",
+      "texture TEXT NOT NULL DEFAULT 'plain'",
+      "cover_type TEXT NOT NULL DEFAULT 'none'", // none | library | device | color
+      'cover_ref TEXT', // library cover id, base64 JPEG for device covers, or a color value
+      'updated_at INTEGER NOT NULL DEFAULT 0',
+    ];
+    const noteColumns = [
+      "captured_via TEXT NOT NULL DEFAULT 'share'", // share | study | clipboard | manual
+      'session_id TEXT',
+      'content_hash TEXT',
+      "summary_status TEXT NOT NULL DEFAULT 'done'", // pending | done | failed
+      'included_in_notes INTEGER NOT NULL DEFAULT 1',
+      'copied_at INTEGER',
+      'updated_at INTEGER NOT NULL DEFAULT 0',
+    ];
+    for (final c in notebookColumns) {
+      await db.execute('ALTER TABLE notebooks ADD COLUMN $c');
+    }
+    for (final c in noteColumns) {
+      await db.execute('ALTER TABLE notes ADD COLUMN $c');
+    }
+    // Existing rows count as last edited when they were created. The two
+    // default notebooks keep 0 so that a real edit made on any device wins.
+    await db.execute("UPDATE notebooks SET updated_at = created_at WHERE id NOT IN ('nb-general', 'nb-science')");
+    await db.execute('UPDATE notes SET updated_at = created_at');
+
+    // One editable markdown document per notebook (the "Notes" view).
+    await db.execute('''
+      CREATE TABLE notebook_docs (
+        notebook_id TEXT PRIMARY KEY REFERENCES notebooks(id) ON DELETE CASCADE,
+        body TEXT NOT NULL DEFAULT '',
+        tidied_through INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL
+      )''');
+
+    // Study Mode sessions. Local only; not synced.
+    await db.execute('''
+      CREATE TABLE study_sessions (
+        id TEXT PRIMARY KEY,
+        notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+        state TEXT NOT NULL,
+        capture_mode TEXT NOT NULL DEFAULT 'direct',
+        started_at INTEGER NOT NULL,
+        paused_at INTEGER,
+        ended_at INTEGER,
+        clip_count INTEGER NOT NULL DEFAULT 0
+      )''');
+
+    // Sync bookkeeping. Deletions are recorded by triggers so that no code
+    // path that deletes a row can forget to tell the cloud about it.
+    await db.execute('''
+      CREATE TABLE sync_tombstones (
+        kind TEXT NOT NULL,
+        id TEXT NOT NULL,
+        deleted_at INTEGER NOT NULL,
+        PRIMARY KEY (kind, id)
+      )''');
+    await db.execute('CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    const nowMs = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)";
+    const kinds = {'notebooks': 'notebook', 'notes': 'note', 'installed_widgets': 'widget'};
+    for (final e in kinds.entries) {
+      await db.execute('''
+        CREATE TRIGGER trg_${e.key}_deleted AFTER DELETE ON ${e.key}
+        BEGIN
+          INSERT OR REPLACE INTO sync_tombstones (kind, id, deleted_at) VALUES ('${e.value}', OLD.id, $nowMs);
+        END''');
+    }
+  }
+
+  static Future<void> _migrateV1V2(Database db, int from) async {
     if (from < 1) {
       final batch = db.batch()
         ..execute('''
@@ -108,8 +191,8 @@ class AppDatabase {
     }
     final now = DateTime.now();
     for (final nb in [
-      Notebook(id: 'nb-general', name: 'General', color: 0xFF0061A4, iconKey: 'book', createdAt: now),
-      Notebook(id: 'nb-science', name: 'Science', color: 0xFF2E7D32, iconKey: 'science', createdAt: now),
+      Notebook(id: 'nb-general', name: 'General', color: 0xFF0061A4, iconKey: 'book', createdAt: now, updatedAt: _neverEdited),
+      Notebook(id: 'nb-science', name: 'Science', color: 0xFF2E7D32, iconKey: 'science', createdAt: now, updatedAt: _neverEdited),
     ]) {
       batch.insert('notebooks', nb.toRow());
     }

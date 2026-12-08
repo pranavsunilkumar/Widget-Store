@@ -1,5 +1,5 @@
-from pydantic import BaseModel, EmailStr, Field, field_validator
-from typing import Optional, List, Dict, Any
+﻿from pydantic import BaseModel, EmailStr, Field, field_validator
+from typing import Optional, List, Dict, Any, Literal
 from datetime import date, datetime
 
 # User schemas
@@ -158,26 +158,42 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str
 
-# Sync schemas. Field names match the columns of the app's local SQLite tables.
+
+# Sync schemas (v2). Field names match the columns of the app's local SQLite
+# tables. `updated_at` is optional so an older app build that does not send it
+# still works (it then counts as last edited when it was created).
 class SyncNotebookItem(BaseModel):
-    id: str
-    name: str
+    id: str = Field(max_length=100)
+    name: str = Field(max_length=200)
     color: int
-    icon_key: str
+    icon_key: str = Field(max_length=50)
+    theme: str = Field(default="clean_light", max_length=50)
+    texture: str = Field(default="plain", max_length=50)
+    cover_type: str = Field(default="none", max_length=20)
+    # Library id, colour, or a small base64 JPEG (the app resizes covers).
+    cover_ref: Optional[str] = Field(default=None, max_length=600_000)
     created_at: int
+    updated_at: Optional[int] = None
 
 class SyncNoteItem(BaseModel):
-    id: str
-    notebook_id: str
-    title: str
+    id: str = Field(max_length=100)
+    notebook_id: str = Field(max_length=100)
+    title: str = Field(max_length=1000)
     content: str
     raw_text: str
     summary: Optional[str] = None
     source_app: Optional[str] = None
+    captured_via: str = Field(default="share", max_length=20)
+    session_id: Optional[str] = Field(default=None, max_length=100)
+    content_hash: Optional[str] = Field(default=None, max_length=100)
+    summary_status: str = Field(default="done", max_length=20)
+    included_in_notes: bool = True
+    copied_at: Optional[int] = None
     created_at: int
+    updated_at: Optional[int] = None
 
 class SyncWidgetItem(BaseModel):
-    id: str
+    id: str = Field(max_length=100)
     type: str
     name: str
     config: Dict[str, Any]
@@ -187,11 +203,26 @@ class SyncWidgetItem(BaseModel):
     created_at: int
     updated_at: int
 
+class SyncDocItem(BaseModel):
+    notebook_id: str = Field(max_length=100)
+    body: str
+    tidied_through: int = 0
+    updated_at: int
+
+class SyncDeletedItem(BaseModel):
+    kind: Literal["notebook", "note", "widget"]
+    id: str = Field(max_length=100)
+    deleted_at: int
+
 class SyncPayload(BaseModel):
     widgets: List[SyncWidgetItem] = []
     notebooks: List[SyncNotebookItem] = []
     notes: List[SyncNoteItem] = []
+    docs: List[SyncDocItem] = []
+    deleted: List[SyncDeletedItem] = []
 
-# Same shape in both directions.
+class SyncPullResponse(SyncPayload):
+    # Pass this back as `since` on the next pull to receive only newer changes.
+    cursor: int = 0
+
 SyncPushRequest = SyncPayload
-SyncPullResponse = SyncPayload

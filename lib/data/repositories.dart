@@ -137,6 +137,24 @@ class NotebookRepository {
     return nb;
   }
 
+  /// Saves name/style changes. Throws [DuplicateNotebookException] if another
+  /// notebook already uses the name.
+  Future<Notebook> update(Notebook nb) async {
+    final updated = nb.copyWith(name: nb.name.trim(), updatedAt: DateTime.now());
+    try {
+      await _db.db.update('notebooks', updated.toRow(), where: 'id = ?', whereArgs: [nb.id]);
+    } on DatabaseException catch (e) {
+      if (e.isUniqueConstraintError()) throw DuplicateNotebookException(updated.name);
+      rethrow;
+    }
+    return updated;
+  }
+
+  Future<Notebook?> byId(String id) async {
+    final rows = await _db.db.query('notebooks', where: 'id = ?', whereArgs: [id]);
+    return rows.isEmpty ? null : Notebook.fromRow(rows.first);
+  }
+
   Future<void> delete(String id) => _db.db.delete('notebooks', where: 'id = ?', whereArgs: [id]);
 
   Future<List<Note>> notes(String notebookId) async {
@@ -151,6 +169,11 @@ class NotebookRepository {
     required String rawText,
     String? summary,
     String? sourceApp,
+    CaptureVia capturedVia = CaptureVia.share,
+    String? sessionId,
+    String? contentHash,
+    String summaryStatus = 'done',
+    DateTime? copiedAt,
   }) async {
     final note = Note(
       id: _uuid.v4(),
@@ -161,12 +184,89 @@ class NotebookRepository {
       summary: summary,
       sourceApp: sourceApp,
       createdAt: DateTime.now(),
+      capturedVia: capturedVia,
+      sessionId: sessionId,
+      contentHash: contentHash,
+      summaryStatus: summaryStatus,
+      copiedAt: copiedAt,
     );
     await _db.db.insert('notes', note.toRow());
     return note;
   }
 
+  /// Saves edits to a note (title, text, summary, hidden flag, notebook).
+  Future<Note> updateNote(Note note) async {
+    final updated = note.copyWith(updatedAt: DateTime.now());
+    await _db.db.update('notes', updated.toRow(), where: 'id = ?', whereArgs: [note.id]);
+    return updated;
+  }
+
   Future<void> deleteNote(String id) => _db.db.delete('notes', where: 'id = ?', whereArgs: [id]);
+
+  /// True if a note with this content hash was saved in the notebook after
+  /// [since]; used to ignore a clip that was just captured.
+  Future<bool> hasRecentDuplicate(String notebookId, String contentHash, DateTime since) async {
+    final rows = await _db.db.query(
+      'notes',
+      columns: ['id'],
+      where: 'notebook_id = ? AND content_hash = ? AND created_at >= ?',
+      whereArgs: [notebookId, contentHash, since.millisecondsSinceEpoch],
+      limit: 1,
+    );
+    return rows.isNotEmpty;
+  }
+
+  Future<NotebookDoc?> doc(String notebookId) async {
+    final rows = await _db.db.query('notebook_docs', where: 'notebook_id = ?', whereArgs: [notebookId]);
+    return rows.isEmpty ? null : NotebookDoc.fromRow(rows.first);
+  }
+
+  /// Saves the Notes page. Fails (returns false) when the stored copy is newer
+  /// than [loadedUpdatedAt], which means a clip was appended or another device
+  /// synced while the editor was open, so the caller can reload instead of
+  /// overwriting it.
+  Future<bool> saveDoc(String notebookId, String body, {required DateTime? loadedUpdatedAt, int? tidiedThrough}) async {
+    return _db.db.transaction((txn) async {
+      final rows = await txn.query('notebook_docs', where: 'notebook_id = ?', whereArgs: [notebookId]);
+      if (rows.isNotEmpty && loadedUpdatedAt != null) {
+        final stored = rows.first['updated_at'] as int;
+        if (stored > loadedUpdatedAt.millisecondsSinceEpoch) return false;
+      }
+      final through = tidiedThrough ?? (rows.isEmpty ? 0 : (rows.first['tidied_through'] as int?) ?? 0);
+      await txn.insert(
+        'notebook_docs',
+        NotebookDoc(
+          notebookId: notebookId,
+          body: body,
+          tidiedThrough: through,
+          updatedAt: DateTime.now(),
+        ).toRow(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      return true;
+    });
+  }
+
+  /// Appends a block (a new clip) to the Notes page without touching the
+  /// user's existing text. Safe to call from any isolate.
+  Future<void> appendToDoc(String notebookId, String block) async {
+    await _db.db.transaction((txn) async {
+      final rows = await txn.query('notebook_docs', where: 'notebook_id = ?', whereArgs: [notebookId]);
+      final body = rows.isEmpty ? '' : rows.first['body'] as String;
+      final through = rows.isEmpty ? 0 : (rows.first['tidied_through'] as int?) ?? 0;
+      final next = body.trim().isEmpty ? block.trim() : '${body.trimRight()}\n\n${block.trim()}';
+      await txn.insert(
+        'notebook_docs',
+        NotebookDoc(
+          notebookId: notebookId,
+          body: next,
+          tidiedThrough: through,
+          updatedAt: DateTime.now(),
+        ).toRow(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    });
+  }
 }
 
 /// Per-widget runtime state (JSON), separate from the shareable config.
