@@ -5,20 +5,27 @@ import 'package:flutter/material.dart';
 import '../data/app_database.dart';
 import '../data/repositories.dart';
 import '../data/seed_catalog.dart';
+import '../data/study_repository.dart';
 import '../models/notebook.dart';
+import '../models/study_session.dart';
 import '../models/widget_type.dart';
 import '../services/ai_settings.dart';
 import '../services/note_processor.dart';
+import '../services/study_capture.dart';
+import '../services/study_notification.dart';
 
 /// Processes captured text and saves it into a notebook.
 ///
 /// When the AI (or keyword router) is confident the note is saved right away
 /// and the sheet closes itself; otherwise the user confirms the notebook.
 class CaptureSheet extends StatefulWidget {
-  const CaptureSheet({super.key, required this.text, required this.onDone, this.sourceApp});
+  const CaptureSheet({super.key, required this.text, required this.onDone, this.sourceApp, this.fromClipboard = false});
 
   final String text;
   final String? sourceApp;
+
+  /// True when [text] was read from the clipboard by the "Capture clipboard" button.
+  final bool fromClipboard;
 
   /// Called with true when a note was saved.
   final ValueChanged<bool> onDone;
@@ -27,7 +34,7 @@ class CaptureSheet extends StatefulWidget {
   State<CaptureSheet> createState() => _CaptureSheetState();
 }
 
-enum _Phase { processing, confirm, saved, error }
+enum _Phase { processing, confirm, saved, error, studyConfirm, studySaved, skipped }
 
 class _CaptureSheetState extends State<CaptureSheet> {
   _Phase _phase = _Phase.processing;
@@ -38,6 +45,13 @@ class _CaptureSheetState extends State<CaptureSheet> {
   Note? _saved;
   String? _error;
   Timer? _autoClose;
+
+  // Study Mode
+  StudySession? _session;
+  Notebook? _target;
+  StudyCapture? _study;
+  ClipResult? _clip;
+  int _clipCount = 0;
 
   @override
   void initState() {
@@ -59,6 +73,30 @@ class _CaptureSheetState extends State<CaptureSheet> {
       if (_books.isEmpty) {
         await _notebooks.create('General', color: 0xFF0061A4);
         _books = await _notebooks.all();
+      }
+
+      // Study Mode: clips go to the session's notebook, no routing, no AI wait.
+      final session = await StudyRepository(db).current();
+      if (session != null && session.isActive) {
+        final target = await _notebooks.byId(session.notebookId);
+        if (target != null) {
+          _session = session;
+          _target = target;
+          _study = StudyCapture(_notebooks);
+          if (session.captureMode == CaptureMode.direct) {
+            await _studySave();
+          } else {
+            final reason = StudyCapture.skipReason(widget.text);
+            if (reason != null) {
+              _clip = ClipResult.skipped(reason);
+              _closeLater(const Duration(seconds: 3));
+              if (mounted) setState(() => _phase = _Phase.skipped);
+            } else if (mounted) {
+              setState(() => _phase = _Phase.studyConfirm);
+            }
+          }
+          return;
+        }
       }
 
       // Settings come from the user's first active Text Capture widget.
@@ -107,6 +145,42 @@ class _CaptureSheetState extends State<CaptureSheet> {
     if (!mounted) return;
     setState(() => _phase = _Phase.saved);
     _autoClose = Timer(const Duration(seconds: 3), () => widget.onDone(true));
+  }
+
+  void _closeLater(Duration after) {
+    _autoClose?.cancel();
+    _autoClose = Timer(after, () => widget.onDone(_clip?.saved ?? false));
+  }
+
+  /// Saves the clip into the Study Mode notebook and shows the result.
+  Future<void> _studySave() async {
+    final session = _session!;
+    final target = _target!;
+    final result = await _study!.save(
+      session,
+      widget.text,
+      sourceApp: widget.sourceApp,
+      via: widget.fromClipboard ? CaptureVia.clipboard : CaptureVia.study,
+    );
+    _clip = result;
+    if (result.saved) {
+      _clipCount = await StudyRepository((await AppDatabase.instance())).clipCount(session.id);
+      await StudyNotification.show(session, target.name, _clipCount);
+    }
+    if (!mounted) return;
+    setState(() => _phase = result.saved ? _Phase.studySaved : _Phase.skipped);
+    _closeLater(Duration(seconds: result.saved ? 3 : 4));
+  }
+
+  Future<void> _studyUndo() async {
+    _autoClose?.cancel();
+    final clip = _clip;
+    if (clip != null) {
+      await _study!.undo(clip);
+      final count = await StudyRepository((await AppDatabase.instance())).clipCount(_session!.id);
+      await StudyNotification.show(_session!, _target!.name, count);
+    }
+    widget.onDone(false);
   }
 
   Future<void> _changeNotebook() async {
@@ -175,6 +249,63 @@ class _CaptureSheetState extends State<CaptureSheet> {
                     TextButton(onPressed: _undo, child: const Text('Undo')),
                     TextButton(onPressed: _changeNotebook, child: const Text('Change notebook')),
                     FilledButton(onPressed: () => widget.onDone(true), child: const Text('Done')),
+                  ],
+                ),
+              ],
+            ),
+          _Phase.studySaved => Row(
+              children: [
+                Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Saved to ${_target!.name} · $_clipCount',
+                    style: text.titleMedium,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                TextButton(onPressed: _studyUndo, child: const Text('Undo')),
+              ],
+            ),
+          _Phase.skipped => Row(
+              children: [
+                Icon(Icons.info_outline, color: Theme.of(context).colorScheme.tertiary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('Not saved: ${_clip?.skipReason ?? 'nothing to save'}', style: text.titleMedium),
+                ),
+                TextButton(onPressed: () => widget.onDone(false), child: const Text('Close')),
+              ],
+            ),
+          _Phase.studyConfirm => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Save to ${_target!.name}?', style: text.titleMedium),
+                const SizedBox(height: 4),
+                Text('Study Mode is asking each time.', style: text.bodySmall),
+                const SizedBox(height: 12),
+                Container(
+                  constraints: const BoxConstraints(maxHeight: 120),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: SingleChildScrollView(child: Text(widget.text, style: text.bodySmall)),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(onPressed: () => widget.onDone(false), child: const Text('Cancel')),
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      onPressed: _studySave,
+                      icon: const Icon(Icons.save_alt),
+                      label: Text('Save to ${_target!.name}'),
+                    ),
                   ],
                 ),
               ],

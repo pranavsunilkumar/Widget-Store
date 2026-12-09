@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import '../../models/notebook.dart';
 import '../../state/app_state.dart';
 import '../icons.dart';
+import '../../state/study_state.dart';
 import '../notebook/notebook_visuals.dart';
+import '../study/study_widgets.dart';
 import 'ai_settings_screen.dart';
 import 'note_screen.dart';
 import 'notebook_editor_screen.dart';
@@ -29,6 +31,11 @@ class NotebooksScreen extends StatelessWidget {
           SliverAppBar.large(
             title: const Text('Notebooks'),
             actions: [
+              IconButton(
+                tooltip: 'Study Mode',
+                icon: Icon(context.watch<StudyState>().running ? Icons.school : Icons.school_outlined),
+                onPressed: () => showStudyStartSheet(context),
+              ),
               IconButton(
                 tooltip: 'AI settings',
                 icon: const Icon(Icons.auto_awesome_outlined),
@@ -108,6 +115,11 @@ class NotebookDetailScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(current.name),
         actions: [
+          IconButton(
+            tooltip: 'Study this notebook',
+            icon: const Icon(Icons.school_outlined),
+            onPressed: () => showStudyStartSheet(context, notebookId: current.id),
+          ),
           IconButton(
             tooltip: 'Edit notebook',
             icon: const Icon(Icons.palette_outlined),

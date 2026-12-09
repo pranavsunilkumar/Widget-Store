@@ -81,6 +81,19 @@ class DeviceBridgePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activ
                 }
             }
             "pendingCapture" -> result.success(pendingCapture())
+            "captureClipboard" -> {
+                // Android lets only the app in focus read the clipboard, so the
+                // capture screen is opened and reads it once it has focus.
+                val intent = Intent(ACTION_CAPTURE_CLIPBOARD)
+                    .setClassName(context.packageName, "${context.packageName}.CaptureActivity")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                try {
+                    context.startActivity(intent)
+                    result.success(true)
+                } catch (e: Exception) {
+                    result.error("launch_failed", e.message, null)
+                }
+            }
             "appLabel" -> result.success(appLabel(call.argument<String>("package")))
             else -> result.notImplemented()
         }
@@ -127,6 +140,9 @@ class DeviceBridgePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activ
     private fun pendingCapture(): Map<String, String?>? {
         val a = activity ?: return null
         val intent = a.intent ?: return null
+        if (intent.action == ACTION_CAPTURE_CLIPBOARD) {
+            return mapOf("text" to "", "source" to null, "clipboard" to "true")
+        }
         val text = when (intent.action) {
             Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
             Intent.ACTION_SEND -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
@@ -139,5 +155,7 @@ class DeviceBridgePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activ
     companion object {
         /** Keeps AI requests and DB rows bounded. */
         private const val MAX_CAPTURE_CHARS = 20_000
+
+        const val ACTION_CAPTURE_CLIPBOARD = "com.pranav.widget_market.CAPTURE_CLIPBOARD"
     }
 }

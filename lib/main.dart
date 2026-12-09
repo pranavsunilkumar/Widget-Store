@@ -7,12 +7,15 @@ import 'capture/capture_app.dart';
 import 'data/api_config.dart';
 import 'data/app_database.dart';
 import 'data/repositories.dart';
+import 'data/study_repository.dart';
 import 'overlay/overlay_app.dart';
 import 'services/auth_service.dart';
 import 'services/cloud_sync_service.dart';
 import 'services/reminder_service.dart';
 import 'services/runtime_sync.dart';
+import 'services/summary_worker.dart';
 import 'state/app_state.dart';
+import 'state/study_state.dart';
 import 'ui/home_shell.dart';
 import 'ui/screens/login_screen.dart';
 import 'ui/theme.dart';
@@ -40,7 +43,9 @@ Future<void> main() async {
   // The marketplace stays on the device; the cloud only carries the user's own data.
   final market = MarketplaceState(MarketplaceRepository(db));
   final myWidgets = MyWidgetsState(WidgetRepository(db), RuntimeSync(reminders));
-  final notebooks = NotebooksState(NotebookRepository(db));
+  final notebookRepo = NotebookRepository(db);
+  final notebooks = NotebooksState(notebookRepo);
+  final study = StudyState(StudyRepository(db), notebookRepo, SummaryWorker(notebookRepo));
 
   // Loaded in the background; screens show a spinner until ready.
   market.load();
@@ -67,6 +72,7 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: market),
         ChangeNotifierProvider.value(value: myWidgets),
         ChangeNotifierProvider.value(value: notebooks),
+        ChangeNotifierProvider.value(value: study),
       ],
       child: WidgetMarketApp(showHome: showHome),
     ),

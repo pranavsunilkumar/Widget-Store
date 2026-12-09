@@ -31,6 +31,7 @@ class _CaptureHostState extends State<_CaptureHost> {
   CapturedText? _capture;
   String? _sourceLabel;
   bool _loaded = false;
+  bool _clipboardEmpty = false;
 
   @override
   void initState() {
@@ -38,13 +39,41 @@ class _CaptureHostState extends State<_CaptureHost> {
     _load();
   }
 
+  /// Android only lets the focused app read the clipboard, and this window
+  /// may not have focus for a moment after it opens, so try a few times.
+  Future<String?> _readClipboard() async {
+    for (var i = 0; i < 10; i++) {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      final text = data?.text;
+      if (text != null && text.trim().isNotEmpty) return text;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    return null;
+  }
+
   Future<void> _load() async {
-    final c = await DeviceBridge.pendingCapture();
-    if (c == null) {
+    final pending = await DeviceBridge.pendingCapture();
+    if (pending == null) {
       _close();
       return;
     }
+    var c = pending;
+    if (c.fromClipboard) {
+      final text = await _readClipboard();
+      if (!mounted) return;
+      if (text == null) {
+        setState(() {
+          _capture = c;
+          _clipboardEmpty = true;
+          _loaded = true;
+        });
+        Future<void>.delayed(const Duration(seconds: 4), _close);
+        return;
+      }
+      c = CapturedText(text, null, fromClipboard: true);
+    }
     final label = c.sourceApp == null ? null : await DeviceBridge.appLabel(c.sourceApp!);
+    if (!mounted) return;
     setState(() {
       _capture = c;
       _sourceLabel = label ?? c.sourceApp;
@@ -91,7 +120,21 @@ class _CaptureHostState extends State<_CaptureHost> {
                               ],
                             ),
                           ),
-                          CaptureSheet(text: _capture!.text, sourceApp: _sourceLabel, onDone: (_) => _close()),
+                          if (_clipboardEmpty)
+                            const Padding(
+                              padding: EdgeInsets.fromLTRB(20, 12, 20, 20),
+                              child: Text(
+                                'Nothing to capture. Copy some text first, then tap Capture clipboard. '
+                                'Android only lets an app read the clipboard right after you copy.',
+                              ),
+                            )
+                          else
+                            CaptureSheet(
+                              text: _capture!.text,
+                              sourceApp: _sourceLabel,
+                              fromClipboard: _capture!.fromClipboard,
+                              onDone: (_) => _close(),
+                            ),
                         ],
                       ),
               ),

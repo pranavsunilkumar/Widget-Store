@@ -19,9 +19,13 @@ class InstalledApp {
 
 /// Text received from the "Send to Notebook" selection menu or share sheet.
 class CapturedText {
-  const CapturedText(this.text, this.sourceApp);
+  const CapturedText(this.text, this.sourceApp, {this.fromClipboard = false});
   final String text;
   final String? sourceApp;
+
+  /// True when the capture screen was opened to read the clipboard itself
+  /// (the "Capture clipboard" button); [text] is empty until it does.
+  final bool fromClipboard;
 }
 
 /// Config the native focus monitor needs for one cricket timer.
@@ -98,10 +102,16 @@ class DeviceBridge {
   /// Returns the text this activity was launched with, if any.
   static Future<CapturedText?> pendingCapture() async {
     final m = await _channel.invokeMapMethod<String, Object?>('pendingCapture');
+    if (m?['clipboard'] == 'true') return const CapturedText('', null, fromClipboard: true);
     final text = m?['text'] as String?;
     if (text == null || text.trim().isEmpty) return null;
     return CapturedText(text, m?['source'] as String?);
   }
+
+  /// Opens the capture screen so it can read what the user just copied.
+  /// Only the app in focus may read the clipboard, so this is the one
+  /// reliable way to capture it.
+  static Future<void> captureClipboard() => _channel.invokeMethod<void>('captureClipboard');
 
   /// Human-readable label for a package name, or null if not installed.
   static Future<String?> appLabel(String packageName) =>

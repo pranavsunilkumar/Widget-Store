@@ -1,12 +1,15 @@
 import 'dart:async';
 
+import 'package:device_bridge/device_bridge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 
 import '../data/app_database.dart';
 import '../data/repositories.dart';
+import '../data/study_repository.dart';
 import '../models/installed_widget.dart';
 import '../models/notebook.dart';
+import '../models/study_session.dart';
 import '../models/widget_type.dart';
 import '../services/cricket.dart';
 import '../services/micro_goals.dart';
@@ -170,20 +173,22 @@ class _OverlayRootState extends State<_OverlayRoot> {
             ),
           ),
           Expanded(
-            child: _widgets.isEmpty
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text(
-                        'No overlay widgets yet.\nIn Widget Market, edit a widget and set "Show on" to Overlay.',
-                        textAlign: TextAlign.center,
-                      ),
+            child: ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                const _OverlayStudy(),
+                if (_widgets.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text(
+                      'No overlay widgets yet.\nIn Widget Market, edit a widget and set "Show on" to Overlay.',
+                      textAlign: TextAlign.center,
                     ),
                   )
-                : ListView(
-                    padding: const EdgeInsets.all(12),
-                    children: [for (final w in _widgets) _card(context, w)],
-                  ),
+                else
+                  for (final w in _widgets) _card(context, w),
+              ],
+            ),
           ),
         ],
       ),
@@ -279,6 +284,115 @@ class _OverlayGoalsState extends State<_OverlayGoals> {
           ),
         Text(p.cheer, style: Theme.of(context).textTheme.bodySmall),
       ],
+    );
+  }
+}
+
+/// Study Mode controls inside the floating panel.
+class _OverlayStudy extends StatefulWidget {
+  const _OverlayStudy();
+
+  @override
+  State<_OverlayStudy> createState() => _OverlayStudyState();
+}
+
+class _OverlayStudyState extends State<_OverlayStudy> {
+  StudyRepository? _repo;
+  StudySession? _session;
+  String? _notebookName;
+  int _clips = 0;
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+    // Clips arrive from the capture screen (another isolate), so look again.
+    _poll = Timer.periodic(const Duration(seconds: 3), (_) => _refresh());
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    final db = await AppDatabase.instance();
+    _repo ??= StudyRepository(db);
+    final s = await _repo!.current();
+    final name = s == null ? null : (await NotebookRepository(db).byId(s.notebookId))?.name;
+    final clips = s == null ? 0 : await _repo!.clipCount(s.id);
+    if (!mounted) return;
+    setState(() {
+      _session = s;
+      _notebookName = name;
+      _clips = clips;
+    });
+  }
+
+  Future<void> _toggle(StudySession s) async {
+    await (s.isPaused ? _repo!.resume(s.id) : _repo!.pause(s.id));
+    await _refresh();
+  }
+
+  Future<void> _stop(StudySession s) async {
+    await _repo!.stop(s.id);
+    await _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final s = _session;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      color: s == null ? scheme.surfaceContainerHigh : scheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: s == null
+            ? Row(
+                children: [
+                  const Icon(Icons.school_outlined),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('Study Mode is off. Start it from Notebooks.', style: text.bodyMedium)),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(s.isPaused ? Icons.pause_circle_outline : Icons.fiber_manual_record,
+                          size: 14, color: s.isPaused ? scheme.outline : const Color(0xFF2E7D32)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          s.isPaused ? 'Study Mode paused' : 'Study Mode · ${_notebookName ?? ''}',
+                          style: text.titleSmall,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Text('$_clips clip${_clips == 1 ? '' : 's'}', style: text.labelMedium),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: s.isPaused ? null : () => DeviceBridge.captureClipboard(),
+                        icon: const Icon(Icons.content_paste_go, size: 18),
+                        label: const Text('Capture clipboard'),
+                      ),
+                      OutlinedButton(onPressed: () => _toggle(s), child: Text(s.isPaused ? 'Resume' : 'Pause')),
+                      TextButton(onPressed: () => _stop(s), child: const Text('Stop')),
+                    ],
+                  ),
+                ],
+              ),
+      ),
     );
   }
 }

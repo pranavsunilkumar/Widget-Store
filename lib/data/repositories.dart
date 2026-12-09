@@ -221,6 +221,22 @@ class NotebookRepository {
 
   Future<void> deleteNote(String id) => _db.db.delete('notes', where: 'id = ?', whereArgs: [id]);
 
+  /// Notes still waiting for their summary, oldest first.
+  Future<List<Note>> pendingSummaries({int limit = 5}) async {
+    final rows = await _db.db.query(
+      'notes',
+      where: "summary_status = 'pending'",
+      orderBy: 'created_at ASC',
+      limit: limit,
+    );
+    return rows.map(Note.fromRow).toList();
+  }
+
+  Future<Note?> noteById(String id) async {
+    final rows = await _db.db.query('notes', where: 'id = ?', whereArgs: [id]);
+    return rows.isEmpty ? null : Note.fromRow(rows.first);
+  }
+
   /// True if a note with this content hash was saved in the notebook after
   /// [since]; used to ignore a clip that was just captured.
   Future<bool> hasRecentDuplicate(String notebookId, String contentHash, DateTime since) async {
@@ -267,18 +283,38 @@ class NotebookRepository {
 
   /// Appends a block (a new clip) to the Notes page without touching the
   /// user's existing text. Safe to call from any isolate.
-  Future<void> appendToDoc(String notebookId, String block) async {
+  Future<void> appendToDoc(String notebookId, String block) =>
+      _db.db.transaction((txn) => _appendInTxn(txn, notebookId, block));
+
+  static Future<void> _appendInTxn(DatabaseExecutor txn, String notebookId, String block) async {
+    final rows = await txn.query('notebook_docs', where: 'notebook_id = ?', whereArgs: [notebookId]);
+    final body = rows.isEmpty ? '' : rows.first['body'] as String;
+    final through = rows.isEmpty ? 0 : (rows.first['tidied_through'] as int?) ?? 0;
+    final next = body.trim().isEmpty ? block.trim() : '${body.trimRight()}\n\n${block.trim()}';
+    await txn.insert(
+      'notebook_docs',
+      NotebookDoc(notebookId: notebookId, body: next, tidiedThrough: through, updatedAt: DateTime.now()).toRow(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// Takes [block] back off the end of the Notes page (used by Undo). Only
+  /// acts if the page still ends with exactly that block, so text the user
+  /// typed afterwards is never touched.
+  Future<void> removeFromDocTail(String notebookId, String block) async {
     await _db.db.transaction((txn) async {
       final rows = await txn.query('notebook_docs', where: 'notebook_id = ?', whereArgs: [notebookId]);
-      final body = rows.isEmpty ? '' : rows.first['body'] as String;
-      final through = rows.isEmpty ? 0 : (rows.first['tidied_through'] as int?) ?? 0;
-      final next = body.trim().isEmpty ? block.trim() : '${body.trimRight()}\n\n${block.trim()}';
+      if (rows.isEmpty) return;
+      final body = (rows.first['body'] as String).trimRight();
+      final tail = block.trim();
+      if (!body.endsWith(tail)) return;
+      final next = body.substring(0, body.length - tail.length).trimRight();
       await txn.insert(
         'notebook_docs',
         NotebookDoc(
           notebookId: notebookId,
           body: next,
-          tidiedThrough: through,
+          tidiedThrough: (rows.first['tidied_through'] as int?) ?? 0,
           updatedAt: DateTime.now(),
         ).toRow(),
         conflictAlgorithm: ConflictAlgorithm.replace,
