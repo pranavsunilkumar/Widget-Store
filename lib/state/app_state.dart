@@ -113,6 +113,9 @@ class NotebooksState extends ChangeNotifier {
   List<Notebook> notebooks = [];
   bool loading = true;
 
+  /// For screens that work on one notebook's notes and page directly.
+  NotebookRepository get repo => _repo;
+
   Future<void> load() async {
     notebooks = await _repo.all();
     loading = false;

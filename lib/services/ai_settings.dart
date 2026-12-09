@@ -4,7 +4,7 @@ enum AiProvider { none, gemini, ollama }
 
 class AiSettings {
   const AiSettings({
-    this.provider = AiProvider.none,
+    this.provider = AiProvider.gemini,
     this.geminiKey = '',
     this.geminiModel = defaultGeminiModel,
     this.ollamaUrl = 'http://10.0.2.2:11434',
@@ -45,7 +45,8 @@ class AiSettingsStore {
     final all = await _storage.readAll();
     const d = AiSettings();
     return AiSettings(
-      provider: AiProvider.values.asNameMap()[all['ai.provider']] ?? AiProvider.none,
+      // Gemini is the default; it only counts as configured once a key is saved.
+      provider: AiProvider.values.asNameMap()[all['ai.provider']] ?? d.provider,
       geminiKey: all['ai.gemini.key'] ?? '',
       geminiModel: (all['ai.gemini.model'] ?? '').isEmpty ? d.geminiModel : all['ai.gemini.model']!,
       ollamaUrl: (all['ai.ollama.url'] ?? '').isEmpty ? d.ollamaUrl : all['ai.ollama.url']!,

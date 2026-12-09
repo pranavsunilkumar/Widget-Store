@@ -43,6 +43,7 @@ class _CaptureSheetState extends State<CaptureSheet> {
   ProcessedNote? _result;
   String? _selectedBook;
   Note? _saved;
+  String? _savedBlock;
   String? _error;
   Timer? _autoClose;
 
@@ -141,7 +142,11 @@ class _CaptureSheetState extends State<CaptureSheet> {
       rawText: widget.text,
       summary: r.summary,
       sourceApp: widget.sourceApp,
+      capturedVia: widget.fromClipboard ? CaptureVia.clipboard : CaptureVia.share,
     );
+    // Every clip also goes onto the notebook's editable Notes page.
+    _savedBlock = StudyCapture.docBlock(widget.text, widget.sourceApp, DateTime.now());
+    await _notebooks.appendToDoc(book.id, _savedBlock!);
     if (!mounted) return;
     setState(() => _phase = _Phase.saved);
     _autoClose = Timer(const Duration(seconds: 3), () => widget.onDone(true));
@@ -183,18 +188,25 @@ class _CaptureSheetState extends State<CaptureSheet> {
     widget.onDone(false);
   }
 
+  /// Takes the last saved clip back out, including its line on the Notes page.
+  Future<void> _removeSaved() async {
+    final saved = _saved;
+    if (saved == null) return;
+    await _notebooks.deleteNote(saved.id);
+    if (_savedBlock != null) await _notebooks.removeFromDocTail(saved.notebookId, _savedBlock!);
+    _saved = null;
+    _savedBlock = null;
+  }
+
   Future<void> _changeNotebook() async {
     _autoClose?.cancel();
-    if (_saved != null) {
-      await _notebooks.deleteNote(_saved!.id);
-      _saved = null;
-    }
+    await _removeSaved();
     setState(() => _phase = _Phase.confirm);
   }
 
   Future<void> _undo() async {
     _autoClose?.cancel();
-    if (_saved != null) await _notebooks.deleteNote(_saved!.id);
+    await _removeSaved();
     widget.onDone(false);
   }
 
